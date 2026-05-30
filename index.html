@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget Counter</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d0f14; --surface: #161920; --surface2: #1e222d; --border: #2a2f3e;
+    --accent: #c8f060; --accent-dim: rgba(200,240,96,0.12); --accent-glow: rgba(200,240,96,0.25);
+    --red: #ff5e5e; --red-dim: rgba(255,94,94,0.12);
+    --text: #e8eaf0; --text-muted: #6b7080; --text-soft: #9ca3b0;
+    --radius: 14px; --radius-sm: 8px;
+  }
+  body {
+    background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: clamp(16px, 4vw, 40px) clamp(12px, 3vw, 24px) clamp(40px, 8vw, 80px);
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: radial-gradient(ellipse 60% 40% at 20% 10%, rgba(200,240,96,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 40% 50% at 80% 90%, rgba(100,120,200,0.04) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+  .wrapper { position: relative; z-index: 1; width: 100%; max-width: min(560px, 100%); display: flex; flex-direction: column; gap: clamp(12px, 2.5vw, 20px); }
+
+  header { text-align: center; padding-bottom: 8px; }
+  header h1 { font-size: clamp(11px, 2vw, 13px); font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+  header p { font-size: 12px; color: var(--text-muted); font-family: 'DM Mono', monospace; letter-spacing: 0.04em; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: clamp(14px, 3vw, 24px); }
+
+  .salary-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: clamp(14px, 3vw, 24px); position: relative; overflow: hidden; }
+  .salary-card::after { content: ''; position: absolute; top: -40px; right: -40px; width: 120px; height: 120px; background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%); pointer-events: none; }
+
+  .section-label { font-size: 11px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .salary-input-row { display: flex; align-items: center; gap: 12px; }
+  .currency-badge { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; color: var(--accent); background: var(--accent-dim); border: 1px solid rgba(200,240,96,0.2); border-radius: var(--radius-sm); padding: 10px 14px; line-height: 1; flex-shrink: 0; user-select: none; }
+
+  input[type="number"], input[type="text"] { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: 'DM Mono', monospace; font-size: clamp(13px, 1.8vw, 15px); padding: clamp(8px, 1.5vw, 11px) clamp(10px, 2vw, 14px); outline: none; transition: border-color 0.2s, box-shadow 0.2s; width: 100%; -moz-appearance: textfield; }
+  input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+  input[type="number"]:focus, input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  input::placeholder { color: var(--text-muted); }
+
+
+  /* ── Commitments ── */
+  .commitments-card { padding: clamp(14px, 3vw, 24px); }
+  .commitments-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+  .commitment-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; animation: rowIn 0.2s ease; position: relative; }
+  @keyframes rowIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  .name-wrap { position: relative; }
+  .commitment-row .amount-wrap { display: flex; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 10px 0 4px; transition: border-color 0.2s; }
+  .commitment-row .amount-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .commitment-row .amount-wrap span { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
+  .commitment-row .amount-wrap input { background: transparent; border: none; box-shadow: none; padding: clamp(8px,1.5vw,11px) 0; width: clamp(70px, 12vw, 100px); }
+  .commitment-row .amount-wrap input:focus { box-shadow: none; border: none; }
+  .delete-btn { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }
+  .delete-btn:hover { background: var(--red-dim); border-color: var(--red); color: var(--red); }
+  .delete-btn svg { width: 14px; height: 14px; }
+  .add-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: none; border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--text-muted); cursor: pointer; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; padding: 12px; transition: all 0.2s; }
+  .add-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .add-btn svg { width: 16px; height: 16px; }
+
+  /* History chips */
+  .history-strip { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 14px; }
+  .history-chip { background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 4px 10px; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-soft); cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 5px; }
+  .history-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  /* Suggestions dropdown */
+  .suggestions-dropdown { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--surface2); border: 1px solid var(--accent); border-radius: var(--radius-sm); z-index: 100; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.4); animation: dropIn 0.15s ease; }
+  @keyframes dropIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+  .sug-section-label { padding: 7px 12px 5px; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px; }
+  .sug-section-label.ai-label { color: var(--accent); }
+  .ai-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .suggestion-item { padding: 9px 12px; cursor: pointer; font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text); display: flex; align-items: center; gap: 10px; transition: background 0.1s; border-bottom: 1px solid var(--border); }
+  .suggestion-item:last-child { border-bottom: none; }
+  .suggestion-item:hover { background: var(--accent-dim); color: var(--accent); }
+  .sug-icon { font-size: 14px; flex-shrink: 0; }
+  .sug-label { flex: 1; }
+  .sug-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+  .sug-badge.my-badge { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(200,240,96,0.25); }
+  .sug-badge.ai-badge { background: var(--surface); color: var(--text-muted); }
+  .suggestion-loading { padding: 10px 12px; font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
+  .dots span { display: inline-block; animation: dotBounce 1s ease-in-out infinite; font-size: 16px; line-height: 1; }
+  .dots span:nth-child(2) { animation-delay: 0.15s; }
+  .dots span:nth-child(3) { animation-delay: 0.30s; }
+  @keyframes dotBounce { 0%, 80%, 100% { transform: translateY(0); opacity: 0.4; } 40% { transform: translateY(-4px); opacity: 1; } }
+
+  /* Totals */
+  .totals-card { padding: 0; overflow: hidden; }
+  .total-row { display: flex; align-items: center; justify-content: space-between; padding: clamp(12px, 2.5vw, 18px) clamp(14px, 3vw, 24px); border-bottom: 1px solid var(--border); }
+  .total-row:last-child { border-bottom: none; }
+  .total-label { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+  .total-value { font-family: 'DM Mono', monospace; font-size: clamp(16px, 3.5vw, 20px); font-weight: 500; color: var(--text); letter-spacing: -0.02em; }
+  .total-value .currency { font-size: 13px; color: var(--text-muted); margin-right: 3px; }
+  .balance-row { background: var(--surface2); padding: clamp(14px, 3vw, 22px) clamp(14px, 3vw, 24px); }
+  .balance-row .total-label { color: var(--text-soft); }
+  .balance-positive .total-value { color: var(--accent); }
+  .balance-negative .total-value { color: var(--red); }
+  .balance-indicator { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 20px; margin-left: 10px; }
+  .balance-positive .balance-indicator { background: var(--accent-dim); color: var(--accent); }
+  .balance-negative .balance-indicator { background: var(--red-dim); color: var(--red); }
+  .progress-wrap { padding: 0 clamp(14px, 3vw, 24px) clamp(12px, 2.5vw, 20px); background: var(--surface2); margin-top: -2px; }
+  .progress-meta { display: flex; justify-content: space-between; margin-bottom: 8px; font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-muted); }
+  .progress-track { height: 4px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.4s cubic-bezier(0.4,0,0.2,1), background 0.3s; max-width: 100%; }
+  .progress-fill.over { background: var(--red); }
+
+  /* Download button */
+  .download-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; background: var(--accent-dim);
+    border: 1px solid rgba(200,240,96,0.3);
+    border-radius: var(--radius); color: var(--accent);
+    cursor: pointer; font-family: 'Syne', sans-serif;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; padding: 15px;
+    transition: all 0.2s;
+  }
+  .download-btn:hover { background: var(--accent); color: var(--bg); }
+  .download-btn svg { width: 16px; height: 16px; }
+
+  /* ── Print / PDF styles ── */
+  @media print {
+    @page { margin: 28mm 20mm; size: A4; }
+
+    body {
+      background: #fff !important;
+      color: #111 !important;
+      font-family: 'Syne', sans-serif;
+      padding: 0 !important;
+      align-items: stretch;
+    }
+    body::before { display: none; }
+
+    .wrapper { max-width: 100%; gap: 14px; }
+
+    .download-btn,
+    .add-btn,
+    .delete-btn,
+    .history-strip,
+    #history-strip { display: none !important; }
+
+    header h1 { color: #111 !important; font-size: 18px; letter-spacing: 0.15em; }
+    header p { color: #666 !important; }
+
+    .card, .salary-card, .commitments-card, .totals-card {
+      background: #fff !important;
+      border: 1px solid #ddd !important;
+      border-radius: 8px !important;
+      box-shadow: none !important;
+      break-inside: avoid;
+    }
+
+    .section-label { color: #888 !important; }
+    .section-label::after { background: #ddd !important; }
+
+    input[type="number"], input[type="text"] {
+      background: #f7f7f7 !important;
+      border: 1px solid #ddd !important;
+      color: #111 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .currency-badge {
+      background: #f0f8e0 !important;
+      border-color: #c0e060 !important;
+      color: #4a7a00 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .commitment-row .amount-wrap {
+      background: #f7f7f7 !important;
+      border-color: #ddd !important;
+    }
+    .commitment-row .amount-wrap span { color: #999 !important; }
+
+    .total-row { border-color: #eee !important; }
+    .total-label { color: #666 !important; }
+    .total-value { color: #111 !important; }
+    .total-value .currency { color: #999 !important; }
+
+    .balance-row {
+      background: #f9f9f9 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .balance-positive .total-value { color: #4a7a00 !important; }
+    .balance-negative .total-value { color: #cc3333 !important; }
+    .balance-positive .balance-indicator {
+      background: #f0f8e0 !important; color: #4a7a00 !important;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    .balance-negative .balance-indicator {
+      background: #fff0f0 !important; color: #cc3333 !important;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+
+    .progress-wrap { background: #f9f9f9 !important; }
+    .progress-meta { color: #999 !important; }
+    .progress-track { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .progress-fill { background: #7ab800 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .progress-fill.over { background: #cc3333 !important; }
+
+    /* Print date footer */
+    .print-date { display: block !important; }
+  }
+
+  .print-date {
+    display: none;
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: #aaa;
+    padding-top: 4px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 400px) {
+    :root { --radius: 10px; --radius-sm: 6px; }
+    .commitment-row { grid-template-columns: 1fr auto auto; gap: 6px; }
+    .currency-badge { padding: 8px 10px; font-size: 15px; }
+    .balance-indicator { display: none; }
+    .section-label { font-size: 10px; }
+    .download-btn { font-size: 12px; padding: 12px; }
+  }
+  @media (min-width: 900px) {
+    .wrapper { max-width: 640px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <h1>Budget Tracker</h1>
+    <p>net salary &rarr; commitments &rarr; balance</p>
+  </header>
+
+  <!-- Salary -->
+  <div class="salary-card card">
+    <div class="section-label">Net Salary</div>
+    <div class="salary-input-row">
+      <div class="currency-badge">$</div>
+      <input type="number" id="salary" placeholder="0.00" min="0" step="0.01" oninput="calculate()">
+    </div>
+  </div>
+
+
+  <!-- Commitments -->
+  <div class="commitments-card card">
+    <div class="section-label">Commitments</div>
+    <div id="history-strip" class="history-strip" style="display:none!important"></div>
+    <div class="commitments-list" id="commitments-list"></div>
+    <button class="add-btn" onclick="addRow()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      Add Commitment
+    </button>
+  </div>
+
+  <!-- Download PDF -->
+  <button class="download-btn" onclick="downloadPDF()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="7 10 12 15 17 10"/>
+      <line x1="12" y1="15" x2="12" y2="3"/>
+    </svg>
+    Download as PDF
+  </button>
+
+  <!-- Totals -->
+  <div class="totals-card card">
+    <div class="total-row">
+      <div class="total-label">Total Commitments</div>
+      <div class="total-value"><span class="currency">$</span><span id="total-val">0.00</span></div>
+    </div>
+    <div class="total-row balance-row" id="balance-row">
+      <div class="total-label">Balance <span class="balance-indicator" id="balance-badge">—</span></div>
+      <div class="total-value"><span class="currency">$</span><span id="balance-val">0.00</span></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-meta">
+        <span>0%</span>
+        <span id="progress-pct">spending 0% of income</span>
+        <span>100%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="print-date" id="print-date"></div>
+
+</div>
+<script>
+  // ── State ─────────────────────────────────────────────────────────────────
+  let rowCount = 0;
+  let commitmentHistory = JSON.parse(localStorage.getItem('budget_history') || '{}');
+  // ── History chips ─────────────────────────────────────────────────────────
+  function learnCommitment(name, amount) {
+    if (!name.trim()) return;
+    const key = name.trim().toLowerCase();
+    if (!commitmentHistory[key]) commitmentHistory[key] = { name: name.trim(), count: 0, lastAmount: '' };
+    commitmentHistory[key].count++;
+    commitmentHistory[key].name = name.trim();
+    if (amount) commitmentHistory[key].lastAmount = amount;
+    localStorage.setItem('budget_history', JSON.stringify(commitmentHistory));
+    renderHistoryStrip();
+  }
+
+  function renderHistoryStrip() {
+    const strip = document.getElementById('history-strip');
+    const entries = Object.values(commitmentHistory).sort((a,b) => b.count - a.count).slice(0, 8);
+    if (!entries.length) { strip.style.setProperty('display','none','important'); return; }
+    strip.style.removeProperty('display');
+    strip.innerHTML = entries.map(e => `
+      <div class="history-chip" onclick="fillOrAddRow('${e.name.replace(/'/g,"\\'")}','${e.lastAmount}')">
+        ↩ ${e.name}
+      </div>
+    `).join('');
+  }
+
+  // ── Commitment rows ───────────────────────────────────────────────────────
+  function addRow(name = '', amount = '') {
+    rowCount++;
+    const id = `row-${rowCount}`;
+    const list = document.getElementById('commitments-list');
+    const row = document.createElement('div');
+    row.className = 'commitment-row';
+    row.id = id;
+    row.innerHTML = `
+      <div class="name-wrap">
+        <input type="text" placeholder="e.g. Rent, Netflix…" value="${name}"
+          class="commitment-name" autocomplete="off"
+          oninput="onNameInput(this)" onfocus="onNameFocus(this)" onblur="onNameBlur(this)">
+      </div>
+      <div class="amount-wrap">
+        <span>$</span>
+        <input type="number" placeholder="0.00" value="${amount}" min="0" step="0.01"
+          oninput="calculate(); learnFromRow(this)" class="commitment-amount">
+      </div>
+      <button class="delete-btn" onclick="removeRow('${id}')" title="Remove">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    `;
+    list.appendChild(row);
+    row.querySelector('.commitment-name').focus();
+    calculate();
+  }
+
+  function learnFromRow(amtInput) {
+    const row = amtInput.closest('.commitment-row');
+    const name = row.querySelector('.commitment-name').value;
+    if (name.trim() && amtInput.value) learnCommitment(name, amtInput.value);
+    calculate();
+  }
+
+  function removeRow(id) {
+    const row = document.getElementById(id);
+    if (!row) return;
+    row.style.opacity = '0';
+    row.style.transform = 'translateX(8px)';
+    row.style.transition = 'opacity 0.15s, transform 0.15s';
+    setTimeout(() => { row.remove(); calculate(); }, 150);
+  }
+
+  // ── Suggestions ───────────────────────────────────────────────────────────
+  function onNameInput(input) {
+    calculate();
+    clearTimeout(suggestDebounce);
+    const val = input.value.trim();
+    if (!val) { closeDropdown(input); return; }
+    suggestDebounce = setTimeout(() => openSuggestions(input, val), 300);
+  }
+
+  function onNameFocus(input) {
+    const val = input.value.trim();
+    if (val.length >= 1) {
+      clearTimeout(suggestDebounce);
+      suggestDebounce = setTimeout(() => openSuggestions(input, val), 200);
+    }
+  }
+
+  function onNameBlur(input) {
+    setTimeout(() => closeDropdown(input), 180);
+    const name = input.value.trim();
+    const row  = input.closest('.commitment-row');
+    if (name) learnCommitment(name, row.querySelector('.commitment-amount').value);
+  }
+
+  function closeDropdown(input) {
+    const wrap = input.closest('.name-wrap');
+    const d = wrap.querySelector('.suggestions-dropdown');
+    if (d) d.remove();
+  }
+
+  async function openSuggestions(input, query) {
+    const wrap = input.closest('.name-wrap');
+    const old  = wrap.querySelector('.suggestions-dropdown');
+    if (old) old.remove();
+
+
+    const dropdown = document.createElement('div');
+    dropdown.className = 'suggestions-dropdown';
+
+
+    // AI loading placeholder
+    html += `<div class="sug-section-label ai-label"><span class="ai-dot"></span>AI Suggestions</div>
+             <div class="suggestion-loading" id="ai-loading-${rowCount}"><span class="dots"><span>·</span><span>·</span><span>·</span></span></div>`;
+
+    dropdown.innerHTML = html;
+    wrap.appendChild(dropdown);
+
+    // Fetch AI suggestions async
+    const historyList = Object.values(commitmentHistory)
+      .sort((a,b) => b.count - a.count).slice(0, 12)
+      .map(e => `${e.name}${e.lastAmount ? ' ($'+e.lastAmount+')' : ''} — used ${e.count}x`)
+      .join('\n');
+
+
+    const prompt = `Budget assistant. User is typing a commitment name.
+Typed so far: "${query}"
+Usage history: ${historyList || '(none)'}
+
+Return ONLY a JSON array of up to 4 AI suggestions.
+Each: {"label": "Name", "icon": "emoji", "hint": "monthly/utility/etc"}.
+Prioritise history, then universal bills. JSON only, no markdown.`;
+
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 300,
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+      const data = await res.json();
+      const raw  = data.content?.map(c => c.text || '').join('') || '[]';
+      let suggestions = [];
+      try { suggestions = JSON.parse(raw.replace(/```json|```/g,'').trim()); } catch(e) {}
+
+      if (!wrap.contains(dropdown)) return;
+
+      const loader = dropdown.querySelector('.suggestion-loading');
+      if (loader) loader.remove();
+
+      if (!suggestions.length) {
+        const aiLabel = dropdown.querySelector('.sug-section-label.ai-label');
+        if (aiLabel) aiLabel.remove();
+      } else {
+        const aiItems = suggestions.map(s => `
+          <div class="suggestion-item" onmousedown="pickSuggestion(this,'${s.label.replace(/'/g,"\\'")}','')">
+            <span class="sug-icon">${s.icon || '💡'}</span>
+            <span class="sug-label">${s.label}</span>
+            <span class="sug-badge ai-badge">${s.hint || 'ai'}</span>
+          </div>
+        `).join('');
+        dropdown.insertAdjacentHTML('beforeend', aiItems);
+      }
+
+      // If nothing at all to show, remove dropdown
+      if (!dropdown.querySelector('.suggestion-item')) dropdown.remove();
+
+    } catch(e) {
+      if (wrap.contains(dropdown)) {
+        const loader = dropdown.querySelector('.suggestion-loading');
+        if (loader) loader.remove();
+        const aiLabel = dropdown.querySelector('.sug-section-label.ai-label');
+        if (aiLabel) aiLabel.remove();
+        if (!dropdown.querySelector('.suggestion-item')) dropdown.remove();
+      }
+    }
+  }
+
+  // Used by history chips: fill empty row or create one
+  function fillOrAddRow(label, amount) {
+    let target = findEmptyRow();
+    if (!target) {
+      addRow('', '');
+      target = findEmptyRow();
+    }
+    if (target) fillRow(target, label);
+  }
+
+  // Find the first row with an empty name field
+  function findEmptyRow() {
+    return [...document.querySelectorAll('.commitment-name')].find(i => !i.value.trim()) || null;
+  }
+
+  function fillRow(input, label) {
+    input.value = label;
+    const row   = input.closest('.commitment-row');
+    const amtEl = row.querySelector('.commitment-amount');
+    learnCommitment(label, amtEl.value);
+    calculate();
+    amtEl.focus();
+  }
+
+  function pickSuggestion(el, label, amount) {
+    const dropdown = el.closest('.suggestions-dropdown');
+    const wrap     = dropdown.closest('.name-wrap');
+    const triggerInput = wrap.querySelector('.commitment-name');
+    dropdown.remove();
+
+    // If the field that opened the dropdown is still empty, fill it directly
+    if (!triggerInput.value.trim()) {
+      fillRow(triggerInput, label);
+      return;
+    }
+
+    // Otherwise find the next empty row, or create one
+    let target = findEmptyRow();
+    if (!target) {
+      addRow('', '');
+      target = findEmptyRow();
+    }
+    if (target) fillRow(target, label);
+  }
+
+  // ── Totals ────────────────────────────────────────────────────────────────
+  function fmt(n) {
+    return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function calculate() {
+    const salary  = parseFloat(document.getElementById('salary').value) || 0;
+    const total   = [...document.querySelectorAll('.commitment-amount')]
+                      .reduce((s, el) => s + (parseFloat(el.value) || 0), 0);
+    const balance = salary - total;
+
+    document.getElementById('total-val').textContent   = fmt(total);
+    document.getElementById('balance-val').textContent = fmt(Math.abs(balance));
+
+    const balanceRow = document.getElementById('balance-row');
+    const badge      = document.getElementById('balance-badge');
+    balanceRow.className = 'total-row balance-row';
+    balanceRow.classList.add(balance >= 0 ? 'balance-positive' : 'balance-negative');
+    badge.textContent = balance >= 0 ? '▲ surplus' : '▼ deficit';
+
+    const pct  = salary > 0 ? Math.min((total / salary) * 100, 100) : 0;
+    const fill = document.getElementById('progress-fill');
+    fill.style.width = pct + '%';
+    fill.classList.toggle('over', balance < 0);
+    document.getElementById('progress-pct').textContent =
+      salary > 0 ? `spending ${Math.round((total / salary) * 100)}% of income` : 'enter salary above';
+  }
+
+  function downloadPDF() {
+    const now = new Date();
+    document.getElementById('print-date').textContent =
+      'Generated: ' + now.toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' });
+    window.print();
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  renderHistoryStrip();
+  addRow(); addRow(); addRow();
+</script>
+</body>
+</html>
